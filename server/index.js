@@ -29,6 +29,7 @@ app.use(async (_req, _res, next) => {
     await dbReady;
     next();
   } catch (err) {
+    dbReady = null;
     next(err);
   }
 });
@@ -427,9 +428,10 @@ app.get('/api/sim/events', async (_req, res) => {
   res.json({ events });
 });
 
-// Optional production static serving (when `npm run build` is used)
+// Optional production static serving (local `npm run build && npm start`; Vercel serves dist/ via CDN)
+const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 const distDir = path.join(__dirname, '..', 'dist');
-if (fs.existsSync(distDir)) {
+if (!isServerless && fs.existsSync(distDir)) {
   app.use(express.static(distDir));
   app.get('*', (req, res) => {
     if (req.path.startsWith('/api/')) {
@@ -445,9 +447,18 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: err.message || 'Internal server error' });
 });
 
-// Start server
-getDb().then(() => {
-  app.listen(PORT, () => {
-    console.log(`QueueSetu API running at http://localhost:${PORT}`);
+// Start standalone HTTP server only when executed directly (not when imported by Vercel Serverless Function)
+const isDirectRun =
+  !isServerless &&
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(__filename);
+
+if (isDirectRun) {
+  getDb().then(() => {
+    app.listen(PORT, () => {
+      console.log(`QueueSetu API running at http://localhost:${PORT}`);
+    });
   });
-});
+}
+
+export default app;

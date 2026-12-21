@@ -1,12 +1,37 @@
 import fs from 'fs';
 import path from 'path';
+import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 import initSqlJs from 'sql.js';
 
+const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const DATA_DIR = path.join(__dirname, '..', 'data');
+const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const DATA_DIR = IS_SERVERLESS ? '/tmp' : path.join(__dirname, '..', 'data');
 const DB_PATH = path.join(DATA_DIR, 'queuesetu.sqlite');
+
+function loadSqlWasmBinary() {
+  const candidates = [
+    path.join(process.cwd(), 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm'),
+    path.join(__dirname, '..', 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm'),
+  ];
+  try {
+    candidates.push(require.resolve('sql.js/dist/sql-wasm.wasm'));
+  } catch {
+    // ignore if package exports/tracing hide resolve path
+  }
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate)) {
+        return fs.readFileSync(candidate);
+      }
+    } catch {
+      // try next candidate
+    }
+  }
+  return undefined;
+}
 
 export const SEED_CENTERS = [
   {
@@ -459,7 +484,8 @@ export function persistDb() {
 
 export async function getDb() {
   if (dbInstance) return dbInstance;
-  const SQL = await initSqlJs();
+  const wasmBinary = loadSqlWasmBinary();
+  const SQL = await initSqlJs(wasmBinary ? { wasmBinary } : undefined);
 
   let buffer = null;
   try {
