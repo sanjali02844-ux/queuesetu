@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* Keep Leaflet map panes below app sheets/modals */
+.leaflet-container {
+  z-index: 1;
+  font-family: inherit;
+}
+
+/* Clean thin horizontal scrollbar for filter chips */
+.chips-scroll::-webkit-scrollbar {
+  height: 3px;
+}
+.chips-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.chips-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 9999px;
+}
